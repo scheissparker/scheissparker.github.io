@@ -1,7 +1,7 @@
 :root {
   --font-main: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
-  /* Pure neutral grey palette (no blue tint) */
+  /* Palette */
   --bg-page: #141414;
   --bg-card: #1f1f1f;
   --bg-surface: #181818;
@@ -333,7 +333,7 @@ h1 {
   opacity: 0.9;
 }
 
-/* Square Minimalist Spinner */
+/* Spinner */
 .spinner {
   width: 16px;
   height: 16px;
@@ -358,7 +358,7 @@ h1 {
   to { transform: rotate(360deg); }
 }
 
-/* Info Modal Dialog */
+/* Info modal */
 .info-modal {
   position: fixed;
   inset: 0;
