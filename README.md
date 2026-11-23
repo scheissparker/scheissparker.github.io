@@ -17,8 +17,3 @@ You also agree that the uploaded image, as well as its metadata, may be used in 
 ## Information
 
 If you want to use this software for your own use case, or for a similar use case, feel free to contact me via my [personal website](https://javon-web.de/#contact).
-
-## Links
-
-[![Instagram](https://img.shields.io/badge/Instagram-%23E4405F.svg?logo=Instagram&logoColor=white)](https://www.instagram.com/scheissparker.kreis.nom)
-[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-121013?logo=github&logoColor=white)](https://scheissparker.github.io)
