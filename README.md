@@ -1,6 +1,6 @@
 ## scheissparker.github.io - Intro
 
-A simple frontend for the [instagram page](https://instagram.com/scheissparker.kreis.nom) that allows people to upload photos of bad parking jobs
+A simple frontend for the [instagram page](https://instagram.com/scheissparker.nds) that allows people to upload photos of bad parking jobs
 
 ## How to Use / Functionality
 
