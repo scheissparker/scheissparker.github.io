@@ -1,5 +1,5 @@
 const apiBase = location.hostname.endsWith('.github.io')
-  ? 'https://130.61.120.31'
+  ? 'https://hint-flooring-suggestion-instructional.trycloudflare.com'
   : '';
 
 const report = document.getElementById('report');
@@ -61,6 +61,7 @@ function startProgress() {
 
 async function readUpload(response) {
   if (!response.headers.get('content-type')?.includes('application/x-ndjson')) {
+    progressBox.hidden = true;
     return { status: response.status, data: await response.json().catch(() => ({})) };
   }
 
