@@ -1,6 +1,6 @@
-const apiBase = location.hostname.endsWith('.github.io')
-  ? 'https://hint-flooring-suggestion-instructional.trycloudflare.com'
-  : '';
+const uploadUrl = location.hostname.endsWith('.github.io')
+  ? 'https://censor-plate.javon-web.de/scheissparker-api/upload'
+  : '/api/upload';
 
 const report = document.getElementById('report');
 const fileInput = document.getElementById('fileInput');
@@ -229,7 +229,7 @@ report.addEventListener('submit', async (event) => {
     const file = await compress(selectedFile).catch(() => selectedFile);
     formData.append('file', file);
 
-    const response = await fetch(`${apiBase}/api/upload`, {
+    const response = await fetch(uploadUrl, {
       method: 'POST',
       headers: { Accept: 'application/x-ndjson' },
       body: formData,
