@@ -1,271 +1,260 @@
-const DEFAULT_SERVER_URL = 'http://130.61.102.57:31200';
-const BACKEND_URL = 'https://hint-flooring-suggestion-instructional.trycloudflare.com';
+const apiBase = location.hostname.endsWith('.github.io')
+  ? 'https://130.61.120.31'
+  : '';
 
-const isSameOrigin = window.location.origin && window.location.origin.startsWith('http') && !window.location.hostname.includes('github.io');
-const API_BASE_URL = isSameOrigin
-  ? ''
-  : (BACKEND_URL ? BACKEND_URL.replace(/\/+$/, '') : DEFAULT_SERVER_URL);
-
+const report = document.getElementById('report');
 const fileInput = document.getElementById('fileInput');
-const uploadBtn = document.getElementById('uploadBtn');
-const submitBtn = document.getElementById('submitBtn');
-const submitBtnText = document.getElementById('submitBtnText');
+const pick = document.getElementById('pick');
 const preview = document.getElementById('preview');
-const previewImage = document.getElementById('previewImage');
-const previewPlaceholder = document.getElementById('previewPlaceholder');
-const instaHandle = document.getElementById('instaHandle');
-const statusBox = document.getElementById('statusBox');
-const statusTitle = document.getElementById('statusTitle');
-const statusDesc = document.getElementById('statusDesc');
-const resetBtn = document.getElementById('resetBtn');
-
-const infoBtn = document.getElementById('infoBtn');
-const infoModal = document.getElementById('infoModal');
-const closeInfoBtn = document.getElementById('closeInfoBtn');
-const infoModalBackdrop = document.getElementById('infoModalBackdrop');
+const dropPrompt = document.getElementById('dropPrompt');
+const fileRow = document.getElementById('fileRow');
+const fileName = document.getElementById('fileName');
+const remove = document.getElementById('remove');
+const submit = document.getElementById('submit');
+const submitLabel = document.getElementById('submitLabel');
+const reset = document.getElementById('reset');
+const status = document.getElementById('status');
 
 let selectedFile = null;
+let previewUrl = '';
+let uploading = false;
+let submitted = false;
 
-function showStatus(type, title, desc) {
-  statusBox.className = `status-box ${type}`;
-  statusTitle.textContent = title;
-  statusDesc.textContent = desc;
-  statusBox.style.display = type === 'loading' ? 'flex' : 'block';
+
+const progressBox = document.getElementById('uploadProgress');
+const progressBar = document.getElementById('progressBar');
+const progressFill = document.getElementById('progressFill');
+const detectorStep = document.getElementById('detectorStep');
+const fallbackStep = document.getElementById('fallbackStep');
+const confidenceFormat = new Intl.NumberFormat('de-DE', { style: 'percent' });
+const shortPause = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350;
+
+function setProgress(value) {
+  progressBar.setAttribute('aria-valuenow', String(value));
+  progressFill.style.width = `${value}%`;
 }
 
-function hideStatus() {
-  statusBox.style.display = 'none';
-  statusBox.className = 'status-box';
+function setStep(step, state, text) {
+  step.dataset.state = state;
+  step.querySelector('.step-icon').textContent = { pending: '…', yes: '✓', no: '✕', skipped: '–' }[state];
+  step.querySelector('.step-detail').textContent = text;
 }
 
-function resetForm() {
-  selectedFile = null;
-  fileInput.value = '';
-  previewImage.src = '';
-  previewImage.hidden = true;
-  previewPlaceholder.hidden = false;
-  preview.classList.remove('has-image');
-  submitBtn.disabled = true;
-  submitBtn.classList.remove('is-loading');
-  submitBtnText.textContent = 'Melden';
-  uploadBtn.disabled = false;
-  instaHandle.disabled = false;
-  resetBtn.hidden = true;
-  hideStatus();
+function showVerdict(step, analysis, includeConfidence) {
+  const title = analysis.is_car ? 'Fahrzeug erkannt' : 'Kein Fahrzeug erkannt';
+  const score = includeConfidence && Number.isFinite(analysis.confidence)
+    ? ` (${confidenceFormat.format(analysis.confidence)} Konfidenz)`
+    : '';
+  setStep(step, analysis.is_car ? 'yes' : 'no', `${title}${step === fallbackStep ? ` · ${analysis.model_used}` : ""}${score}`);
 }
 
-function handleFileSelection(file) {
-  if (!file) return;
+function startProgress() {
+  setProgress(0);
+  progressBar.classList.remove('failed');
+  setStep(detectorStep, 'pending', 'Prüfung läuft …');
+  setStep(fallbackStep, 'skipped', 'Wartet auf das lokale Ergebnis');
+  progressBox.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (uploading && progressBar.getAttribute('aria-valuenow') === '0') setProgress(48);
+  }));
+}
 
-  // Max 15 MB limit
-  const maxBytes = 15 * 1024 * 1024;
-  if (file.size > maxBytes) {
-    showStatus('error', 'Datei zu groß', 'Das Bild darf maximal 15 MB groß sein.');
-    fileInput.value = '';
-    return;
+async function readUpload(response) {
+  if (!response.headers.get('content-type')?.includes('application/x-ndjson')) {
+    return { status: response.status, data: await response.json().catch(() => ({})) };
   }
 
-  // Validate MIME type
-  const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
-  if (!validTypes.includes(file.type)) {
-    showStatus('error', 'Ungültiges Dateiformat', 'Bitte lade ein JPG-, PNG- oder WebP-Bild hoch.');
-    fileInput.value = '';
-    return;
-  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let result;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
 
-  selectedFile = file;
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    previewImage.src = e.target.result;
-    previewImage.hidden = false;
-    previewPlaceholder.hidden = true;
-    preview.classList.add('has-image');
-    submitBtn.disabled = false;
-    hideStatus();
-    resetBtn.hidden = true;
-  };
-  reader.readAsDataURL(file);
-}
-
-uploadBtn.addEventListener('click', () => fileInput.click());
-
-preview.addEventListener('click', () => {
-  if (!selectedFile) fileInput.click();
-});
-
-preview.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  if (!selectedFile) preview.classList.add('dragover');
-});
-
-preview.addEventListener('dragleave', () => preview.classList.remove('dragover'));
-
-preview.addEventListener('drop', (e) => {
-  e.preventDefault();
-  preview.classList.remove('dragover');
-  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-    handleFileSelection(e.dataTransfer.files[0]);
-  }
-});
-
-fileInput.addEventListener('change', () => {
-  if (fileInput.files && fileInput.files[0]) {
-    handleFileSelection(fileInput.files[0]);
-  }
-});
-
-// Modal handlers
-if (infoBtn && infoModal) {
-  infoBtn.addEventListener('click', () => { infoModal.hidden = false; });
-  const closeModal = () => { infoModal.hidden = true; };
-  if (closeInfoBtn) closeInfoBtn.addEventListener('click', closeModal);
-  if (infoModalBackdrop) infoModalBackdrop.addEventListener('click', closeModal);
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !infoModal.hidden) closeModal();
-  });
-}
-
-async function compressImageForUpload(file, maxDimension = 2048, quality = 0.85) {
-  if (file.size <= 600 * 1024) return file;
-
-  return new Promise((resolve) => {
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      let { width, height } = img;
-
-      if (width <= maxDimension && height <= maxDimension && file.size < 1.2 * 1024 * 1024) {
-        return resolve(file);
-      }
-
-      if (width > maxDimension || height > maxDimension) {
-        if (width > height) {
-          height = Math.round((height * maxDimension) / width);
-          width = maxDimension;
-        } else {
-          width = Math.round((width * maxDimension) / height);
-          height = maxDimension;
+      for (const line of lines) {
+        if (!line) continue;
+        const event = JSON.parse(line);
+        switch (event.type) {
+          case 'detector_result':
+            setProgress(50);
+            showVerdict(detectorStep, event.analysis, event.analysis.is_car);
+            if (event.analysis.is_car) setStep(fallbackStep, 'skipped', 'Nicht nötig');
+            await new Promise(resolve => setTimeout(resolve, shortPause));
+            if (event.analysis.is_car) setProgress(88);
+            break;
+          case 'fallback_started':
+            setStep(fallbackStep, 'pending', 'OpenRouter prüft das Foto …');
+            setProgress(84);
+            break;
+          case 'fallback_result':
+            showVerdict(fallbackStep, event.analysis, true);
+            setProgress(92);
+            await new Promise(resolve => setTimeout(resolve, shortPause));
+            break;
+          case 'result':
+            setProgress(100);
+            result = event;
+            break;
+          case 'error':
+            result = { status: event.status, data: { detail: event.message } };
+            break;
         }
       }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, width, height);
-
-      canvas.toBlob(
-        (blob) => {
-          if (!blob || blob.size >= file.size) {
-            resolve(file);
-          } else {
-            const cleanName = (file.name || 'report.jpg').replace(/\.[^.]+$/, '.jpg');
-            resolve(new File([blob], cleanName, { type: 'image/jpeg', lastModified: Date.now() }));
-          }
-        },
-        'image/jpeg',
-        quality
-      );
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      resolve(file);
-    };
-
-    img.src = objectUrl;
-  });
+      if (done) break;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (!result) throw new Error('Unvollständige Upload-Antwort');
+  return result;
 }
 
-submitBtn.addEventListener('click', async () => {
-  if (!selectedFile) return;
-
-  const handle = instaHandle.value.trim();
-
-  if (handle) {
-    const rawUser = handle.startsWith('@') ? handle.slice(1) : handle;
-    const valid = /^[a-zA-Z0-9._]{1,30}$/.test(rawUser);
-    if (!valid) {
-      showStatus('error', 'Ungültiger Instagram-Name', 'Erlaubt sind 1–30 Zeichen (Buchstaben, Zahlen, Punkte, Unterstriche).');
-      return;
-    }
+function showUploadError() {
+  progressBar.classList.add('failed');
+  for (const step of [detectorStep, fallbackStep]) {
+    if (step.dataset.state === 'pending') setStep(step, 'no', 'Prüfung fehlgeschlagen');
   }
-
-  submitBtn.disabled = true;
-  submitBtn.classList.add('is-loading');
-  uploadBtn.disabled = true;
-  instaHandle.disabled = true;
-  submitBtnText.textContent = 'Analysiere...';
-
-  showStatus(
-    'loading',
-    'KI analysiert Bild...',
-    'Die KI prüft, ob es sich um ein Kraftfahrzeug und eine Parksituation handelt...'
-  );
-
-  const fileToUpload = await compressImageForUpload(selectedFile);
-  const formData = new FormData();
-  formData.append('file', fileToUpload);
-  if (handle) {
-    formData.append('instaHandle', handle);
+  if (fallbackStep.querySelector('.step-detail').textContent === 'Wartet auf das lokale Ergebnis') {
+    setStep(fallbackStep, 'skipped', 'Nicht ausgeführt');
   }
+}
 
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/upload`, {
-      method: 'POST',
-      body: formData,
-    });
+function message(text, type = '') {
+  status.textContent = text;
+  status.className = type ? `status ${type}` : 'status';
+}
 
-    const data = await response.json();
+function showSelection(file) {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  selectedFile = file;
+  previewUrl = file ? URL.createObjectURL(file) : '';
+  if (file) preview.src = previewUrl;
+  else preview.removeAttribute('src');
 
-    if (response.ok && data.success) {
-      const reason = data.analysis?.reason || 'Fahrzeug erfolgreich verifiziert.';
-      const handleNote = data.instagram_handle ? ` (Instagram: ${data.instagram_handle})` : '';
-      const channelInfo = data.discord_channels_count > 1 ? ` in ${data.discord_channels_count} Kanälen` : '';
-      showStatus(
-        'success',
-        'Falschparker verifiziert und auf Discord gepostet',
-        `${reason} Erfolgreich per Bot${channelInfo} geteilt.${handleNote}`
-      );
-      resetBtn.hidden = false;
-    } else if (response.status === 409) {
-      const errorMsg = data.detail || 'Dieses Foto wurde bereits gemeldet. Duplikate sind nicht erlaubt.';
-      showStatus('error', 'Bereits gemeldet', errorMsg);
-      submitBtn.disabled = false;
-      uploadBtn.disabled = false;
-      instaHandle.disabled = false;
-    } else if (response.status === 422) {
-      const reason = data.analysis?.reason || data.message || 'Kein Kraftfahrzeug auf dem Bild erkennbar.';
-      showStatus(
-        'error',
-        'Kein Falschparker erkannt',
-        `Die KI meldet: "${reason}". Bitte lade nur Fotos von Fahrzeugen bzw. Falschparkern hoch.`
-      );
-      submitBtn.disabled = false;
-      uploadBtn.disabled = false;
-      instaHandle.disabled = false;
-    } else {
-      const errorMsg = data.detail || data.message || `Serverfehler (${response.status})`;
-      showStatus('error', 'Fehler beim Upload', errorMsg);
-      submitBtn.disabled = false;
-      uploadBtn.disabled = false;
-      instaHandle.disabled = false;
-    }
-  } catch (err) {
-    showStatus(
-      'error',
-      'Verbindungsfehler',
-      `Backend nicht erreichbar (${API_BASE_URL}). Stelle sicher, dass der Server läuft.`
-    );
-    submitBtn.disabled = false;
-    uploadBtn.disabled = false;
-    instaHandle.disabled = false;
-  } finally {
-    submitBtn.classList.remove('is-loading');
-    submitBtnText.textContent = 'Melden';
+  preview.hidden = !file;
+  dropPrompt.hidden = Boolean(file);
+  fileRow.hidden = !file;
+  fileName.textContent = file?.name ?? '';
+  pick.setAttribute('aria-label', file ? 'Anderes Foto auswählen' : 'Foto auswählen');
+  submit.disabled = !file;
+  progressBox.hidden = true;
+  message('');
+}
+
+function select(file) {
+  fileInput.value = '';
+  if (!file || uploading || submitted) return;
+
+  if (file.size > 15 * 1024 * 1024) {
+    message('Das Foto darf maximal 15 MB groß sein.', 'error');
+    return;
   }
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    message('Bitte wähle ein JPG-, PNG- oder WebP-Foto.', 'error');
+    return;
+  }
+  showSelection(file);
+}
+
+function setUploading(active) {
+  uploading = active;
+  pick.disabled = active || submitted;
+  remove.disabled = active || submitted;
+  submit.disabled = active || submitted || !selectedFile;
+  submitLabel.textContent = active ? 'Foto wird geprüft …' : 'Scheissparker melden';
+  submit.setAttribute('aria-busy', String(active));
+}
+
+pick.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => select(fileInput.files[0]));
+pick.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  if (!uploading && !submitted) pick.classList.add('dragging');
+});
+pick.addEventListener('dragleave', () => pick.classList.remove('dragging'));
+pick.addEventListener('drop', (event) => {
+  event.preventDefault();
+  pick.classList.remove('dragging');
+  select(event.dataTransfer.files[0]);
+});
+remove.addEventListener('click', () => {
+  showSelection(null);
+  pick.focus();
+});
+reset.addEventListener('click', () => {
+  submitted = false;
+  showSelection(null);
+  setUploading(false);
+  remove.hidden = false;
+  reset.hidden = true;
+  submit.hidden = false;
+  pick.focus();
 });
 
-resetBtn.addEventListener('click', resetForm);
+async function compress(file) {
+  if (file.size <= 600 * 1024) return file;
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d', { alpha: false });
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    return blob && (blob.size < file.size || scale < 1)
+      ? new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })
+      : file;
+  } finally {
+    bitmap.close();
+  }
+}
+
+report.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!selectedFile || uploading || submitted) return;
+
+  setUploading(true);
+  message('');
+  startProgress();
+  try {
+    const formData = new FormData();
+    const file = await compress(selectedFile).catch(() => selectedFile);
+    formData.append('file', file);
+
+    const response = await fetch(`${apiBase}/api/upload`, {
+      method: 'POST',
+      headers: { Accept: 'application/x-ndjson' },
+      body: formData,
+    });
+    const { status: code, data } = await readUpload(response);
+    if (!data.success) {
+      const fallback = code === 429
+        ? 'Zu viele Meldungen in kurzer Zeit. Warte kurz und versuche es erneut.'
+        : 'Das Foto konnte nicht gemeldet werden. Bitte versuche es erneut.';
+      const detail = typeof data.detail === 'string' ? data.detail : data.message;
+      if (code !== 422 || data.success !== false) showUploadError();
+      message(detail || fallback, 'error');
+      return;
+    }
+
+    submitted = true;
+    setProgress(100);
+    message('Auf Discord geteilt.', 'success');
+    remove.hidden = true;
+    submit.hidden = true;
+    reset.hidden = false;
+    reset.focus();
+  } catch {
+    showUploadError();
+    message('Der Server ist gerade nicht erreichbar. Bitte versuche es erneut.', 'error');
+  } finally {
+    setUploading(false);
+  }
+});

@@ -1,17 +1,50 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Scheissparker – Wartungsmodus</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scheissparker melden</title>
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
-  <main class="card">
-    <header class="card-header">
-      <h1>Wartungsmodus</h1>
-      <p class="subtitle">Scheissparker ist wegen Wartungsarbeiten vorübergehend nicht verfügbar. Bitte versuche es später erneut.</p>
-    </header>
+  <main>
+    <h1 id="page-title">Scheissparker melden</h1>
+
+    <form id="report" aria-labelledby="page-title">
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+      <button type="button" class="drop-area" id="pick" aria-label="Foto auswählen" aria-describedby="upload-format">
+        <span id="dropPrompt">
+          <strong>Foto auswählen</strong>
+          <small id="upload-format">JPG, PNG oder WebP · bis 15 MB</small>
+        </span>
+        <img id="preview" alt="Vorschau des ausgewählten Fotos" hidden>
+      </button>
+      <div class="file-row" id="fileRow" hidden>
+        <span id="fileName"></span>
+        <button type="button" id="remove" class="text-button">Entfernen</button>
+      </div>
+      <div id="uploadProgress" class="upload-progress" hidden>
+        <div id="progressBar" class="progress-bar" role="progressbar" aria-label="Upload und Fahrzeugprüfung" aria-valuenow="0">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <ul class="progress-steps" aria-live="polite">
+          <li id="detectorStep" class="progress-step">
+            <span class="step-icon" aria-hidden="true"></span>
+            <span><strong>Lokales Modell</strong> <span class="step-detail"></span></span>
+          </li>
+          <li id="fallbackStep" class="progress-step">
+            <span class="step-icon" aria-hidden="true"></span>
+            <span><strong>KI-Modell</strong> <span class="step-detail"></span></span>
+          </li>
+        </ul>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <button type="submit" class="submit" id="submit" disabled>
+        <span id="submitLabel">Scheissparker melden</span>
+      </button>
+      <button type="button" class="submit" id="reset" hidden>Weiteren Scheissparker melden</button>
+    </form>
   </main>
 </body>
 </html>
