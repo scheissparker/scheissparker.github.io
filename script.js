@@ -282,3 +282,53 @@ async function checkServer() {
 
 checkServer();
 setInterval(checkServer, 30000);
+
+const themeToggle = document.getElementById('themeToggle');
+
+function applyTheme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  themeToggle.setAttribute('aria-pressed', String(dark));
+  themeToggle.setAttribute('aria-label', dark ? 'Hellmodus aktivieren' : 'Dunkelmodus aktivieren');
+}
+
+let savedTheme;
+try {
+  savedTheme = localStorage.getItem('scheissparker-theme');
+} catch {
+  savedTheme = null;
+}
+const berlinHour = new Intl.DateTimeFormat('de-DE', {
+  timeZone: 'Europe/Berlin',
+  hour: 'numeric',
+  hourCycle: 'h23',
+});
+let themeTimer;
+
+function updateAutomaticTheme() {
+  const now = new Date();
+  const hour = Number(berlinHour.formatToParts(now).find(part => part.type === 'hour').value);
+  applyTheme(hour >= 17 || hour < 7);
+
+  clearTimeout(themeTimer);
+  const hourMs = 60 * 60 * 1000;
+  themeTimer = setTimeout(updateAutomaticTheme, hourMs - (now.getTime() % hourMs));
+}
+
+if (savedTheme === 'dark' || savedTheme === 'light') {
+  applyTheme(savedTheme === 'dark');
+} else {
+  updateAutomaticTheme();
+  document.addEventListener('visibilitychange', updateAutomaticTheme);
+}
+
+themeToggle.addEventListener('click', () => {
+  clearTimeout(themeTimer);
+  document.removeEventListener('visibilitychange', updateAutomaticTheme);
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  applyTheme(dark);
+  try {
+    localStorage.setItem('scheissparker-theme', dark ? 'dark' : 'light');
+  } catch {
+    // The theme still works for the current page when storage is unavailable.
+  }
+});
