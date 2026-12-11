@@ -2,7 +2,7 @@
   color-scheme: light;
   font: 16px/1.5 system-ui, sans-serif;
   color: #202124;
-  background: #fff;
+  background: #f5f2f1;
 }
 
 * { box-sizing: border-box; }
@@ -12,11 +12,19 @@ button { font: inherit; }
 button:not(:disabled) { cursor: pointer; }
 :focus-visible { outline: 2px solid #264a40; outline-offset: 3px; }
 
-main { width: min(440px, calc(100% - 40px)); margin: clamp(32px, 8vh, 80px) auto; }
+main {
+  width: min(480px, calc(100% - 32px));
+  margin: clamp(64px, 8vh, 80px) auto;
+  padding: clamp(16px, 4vw, 26px);
+  border: 2px solid #d88a85;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 26px #48221e0c;
+}
 h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; }
 
-.drop-area { display: grid; place-items: center; width: 100%; min-height: 132px; padding: 14px; border: 1px dashed #9b9fa4; border-radius: 8px; background: #fafafa; color: inherit; }
-.drop-area:not(:disabled):hover, .drop-area.dragging { background: #f0f3f1; }
+.drop-area { display: grid; place-items: center; width: 100%; min-height: 132px; padding: 14px; border: 1px dashed #9b9fa4; border-radius: 8px; background: #fbfafa; color: inherit; }
+.drop-area:not(:disabled):hover, .drop-area.dragging { background: #f8efee; border-color: #b8615b; }
 .drop-area img { display: block; max-width: 100%; max-height: 240px; border-radius: 4px; object-fit: contain; }
 .drop-area small { display: block; margin-top: 4px; color: #55595e; }
 .file-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: .86rem; }
@@ -43,3 +51,25 @@ form { margin-top: 20px; }
 .progress-step[data-state="no"] .step-icon { color: #9c2c25; }
 .step-detail { margin-left: 4px; color: #505458; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .progress-fill { transition: none; } }
+
+.server-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  max-width: calc(100% - 32px);
+  padding: 8px 11px;
+  border: 2px solid #d88a85;
+  border-radius: 16px;
+  background: #fff;
+  font-size: .84rem;
+}
+.server-card strong { font-weight: 650; }
+.server-card [role="status"] { margin-left: auto; color: #55595e; }
+.server-dot { width: 8px; height: 8px; border-radius: 50%; background: #777b80; }
+.server-card[data-state="online"] { border-color: #78aa7d; }
+.server-card[data-state="online"] .server-dot { background: #39844a; }
+.server-card[data-state="offline"] .server-dot { background: #b93e37; }

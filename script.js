@@ -61,7 +61,6 @@ function startProgress() {
 
 async function readUpload(response) {
   if (!response.headers.get('content-type')?.includes('application/x-ndjson')) {
-    progressBox.hidden = true;
     return { status: response.status, data: await response.json().catch(() => ({})) };
   }
 
@@ -259,3 +258,27 @@ report.addEventListener('submit', async (event) => {
     setUploading(false);
   }
 });
+
+const serverCard = document.getElementById('serverCard');
+const serverStatus = document.getElementById('serverStatus');
+const healthUrl = uploadUrl.replace(/\/upload$/, '/health');
+
+async function checkServer() {
+  let reachable = false;
+  try {
+    const response = await fetch(healthUrl, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+    reachable = response.ok && (await response.json()).status === 'healthy';
+  } catch {
+    // Network failures and timeouts show the offline state.
+  }
+
+  serverCard.dataset.state = reachable ? 'online' : 'offline';
+  const label = reachable ? 'Erreichbar' : 'Nicht erreichbar';
+  if (serverStatus.textContent !== label) serverStatus.textContent = label;
+}
+
+checkServer();
+setInterval(checkServer, 30000);
