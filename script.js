@@ -87,7 +87,7 @@ async function readUpload(response) {
             if (event.analysis.is_car) setProgress(88);
             break;
           case 'fallback_started':
-            setStep(fallbackStep, 'pending', 'OpenRouter prüft das Foto …');
+            setStep(fallbackStep, 'pending', 'KI prüft das Foto …');
             setProgress(84);
             break;
           case 'fallback_result':
